@@ -19,18 +19,20 @@
 
       <div v-if="store.words === 'custom'" class="mt-4">
         <div class="custom-scrollbar max-h-40 overflow-y-auto"> 
-          <ul>
-            <li v-for="file in jsonFiles" :key="file">
+          <ul v-if="displayableJsonFiles.length > 0">
+            <li v-for="file in displayableJsonFiles" :key="file">
               <input 
                 type="checkbox" 
                 :id="file" 
                 :value="file" 
                 v-model="selectedFiles"
-                :disabled="selectedFiles.length === 1 && file === 'empty.json'" 
               >
               <label :for="file">{{ file }}</label>
             </li>
           </ul>
+           <div v-else class="text-sm text-gray-500 text-center py-4">
+            No custom dictionaries found.
+          </div>
         </div>
       </div>
 
@@ -76,51 +78,51 @@
   background-color: #d6d3d1; 
   border-radius: 10px; 
 }
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: #4b5563;
+}
 </style>
 
 <script lang="ts" setup>
 import { useStore } from '@/stores/base';
-import { ref, computed, watch, onMounted } from 'vue'; 
+import { ref, computed, watch } from 'vue'; 
 
 const store = useStore();
-const selectedFiles = ref<string[]>([]);
-
-// Load selectedFiles from localStorage on mount
-onMounted(() => {
-  // Check if localStorage is available (it might not be in some environments like SSR)
-  if (typeof localStorage !== 'undefined') { 
-    const savedFiles = localStorage.getItem('selectedFiles');
-    if (savedFiles) {
-      selectedFiles.value = JSON.parse(savedFiles);
-    } else {
-      // Set default to empty.json if nothing is saved
-      selectedFiles.value = ['empty.json']; 
-    }
-  } else {
-    // If localStorage is not available, default to empty.json
-    selectedFiles.value = ['empty.json']; 
-  }
-});
+const selectedFiles = ref<string[]>(store.selectedFiles);
 
 const handleDismiss = () => {
-  // Save selectedFiles to localStorage when the overlay is closed
-  localStorage.setItem('selectedFiles', JSON.stringify(selectedFiles.value));
   store.modal = null; 
 };
 
-// Watch selectedFiles and update the store
-watch(selectedFiles, (newSelectedFiles) => {
-  store.selectedFiles = newSelectedFiles;
+watch(selectedFiles, (newSelectedFiles, oldSelectedFiles) => {
+  const hadEmpty = oldSelectedFiles.includes('empty.json');
+  const hasEmpty = newSelectedFiles.includes('empty.json');
+  
+  if (newSelectedFiles.filter(f => f !== 'empty.json').length === 0) {
+    store.selectedFiles = ['empty.json'];
+  }
+  else if (hadEmpty && newSelectedFiles.length > 1) {
+    store.selectedFiles = newSelectedFiles.filter(f => f !== 'empty.json');
+  } 
+  else {
+    store.selectedFiles = newSelectedFiles;
+  }
+}, { deep: true });
+
+const allJsonFiles = computed(() => {
+  const staticFiles = Object.keys(import.meta.glob('@/assets/data/*.json', { eager: true }))
+    .filter(path => !path.includes('/old/'))
+    .map((key) => {
+      const parts = key.split('/');
+      return parts[parts.length - 1];
+    });
+  
+  const tempFiles = Object.keys(store.tempDictionaries);
+  
+  return [...new Set([...staticFiles, ...tempFiles])];
 });
 
-const jsonFiles = computed(() => {
-  const importContext = import.meta.glob('@/assets/data/*.json', { eager: true });
-  return Object.keys(importContext)
-    .filter(path => !path.includes('/old/')) // Filter out files in the 'old' folder
-    .map((key) => {
-    const parts = key.split('/');
-    return parts[parts.length - 1];
-  });
+const displayableJsonFiles = computed(() => {
+  return allJsonFiles.value.filter(file => file !== 'empty.json');
 });
 </script>
-

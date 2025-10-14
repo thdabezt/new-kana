@@ -4,8 +4,12 @@
       <AppHeader /> 
     </div>
     <KanaDisplay v-if="word" class="flex-grow" :word="word" :is-match="isMatch" :word-type="store.words" />
-    <div v-else class="flex-grow flex items-center justify-center text-gray-500">
-      Loading dictionary...
+    <div v-else class="flex-grow flex items-center justify-center text-center text-gray-500">
+      <div v-if="!isStoreReady">Loading settings...</div>
+      <div v-else>
+        <p class="font-semibold">No words to practice.</p>
+        <p class="text-sm mt-1">Please select a dictionary in Settings.</p>
+      </div>
     </div>
     <div class="fixed bottom-0 left-0 right-0 p-4 sm:p-6">
       <KanaInput
@@ -26,7 +30,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 import type { KanaEntry, KanaEntryWithRoumaji } from '@/types';
 import { katakanaMap } from '@/util/katakana-map';
 import { hiraganaMap } from '@/util/hiragana-map';
@@ -34,50 +38,65 @@ import { mapKana } from '@/util/kana';
 import { useStore } from '@/stores/base';
 
 const store = useStore();
+const isStoreReady = ref(false);
+
+onMounted(() => {
+  store.$hydrate().then(() => {
+    isStoreReady.value = true;
+  });
+});
 
 const randomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;   
 
-const importContext = import.meta.glob('@/assets/data/*.json', { eager: true });
-
-interface ImportContext {
-  [key: string]: { default: KanaEntry[] };
-}
-
-const dictionaries: Record<string, KanaEntry[]> = {};
-for (const path in importContext) {
-  if (path.includes('/old/')) continue;
-  const fileName = path.match(/\/([^/]+)\.json$/)?.[1];
-  if (fileName) {
-    dictionaries[fileName] = (importContext as ImportContext)[path].default; 
+const dictionaries = computed(() => {
+  const allDicts: Record<string, KanaEntry[]> = {};
+  
+  // Process static dictionaries, keyed by filename without extension
+  const importContext = import.meta.glob('@/assets/data/*.json', { eager: true });
+  interface ImportContext {
+    [key: string]: { default: KanaEntry[] };
   }
-}
+  for (const path in importContext) {
+    if (path.includes('/old/')) continue;
+    const fileName = path.match(/\/([^/]+)\.json$/)?.[1];
+    if (fileName) {
+      allDicts[fileName] = (importContext as ImportContext)[path].default; 
+    }
+  }
+
+  // Process temporary dictionaries, also keying them by filename without extension
+  for (const fullFileName in store.tempDictionaries) {
+      const fileNameWithoutExt = fullFileName.replace('.json', '');
+      allDicts[fileNameWithoutExt] = store.tempDictionaries[fullFileName];
+  }
+
+  return allDicts;
+});
+
 
 const dictionary = computed<KanaEntry[]>(() => {
-  const mode = store.words;
+  if (!isStoreReady.value) return [];
 
-  if (mode === 'hiragana' && dictionaries.hiragana) {
-    return dictionaries.hiragana;
+  const mode = store.words;
+  const availableDicts = dictionaries.value;
+
+  if (mode === 'hiragana') {
+    return availableDicts.hiragana || [];
   }
-  if (mode === 'katakana' && dictionaries.katakana) {
-    return dictionaries.katakana;
+  if (mode === 'katakana') {
+    return availableDicts.katakana || [];
   }
   if (mode === 'custom') {
-    const validFiles = store.selectedFiles.filter(file => dictionaries[file.replace('.json', '')]);
-    
+    // This logic now works because all keys in availableDicts are extension-less
+    const validFiles = store.selectedFiles.filter(file => availableDicts[file.replace('.json', '')]);
     if (validFiles.length === 0) {
-        console.warn("Custom dictionary files not found, defaulting to hiragana.");
-        store.words = 'hiragana';
-        return dictionaries.hiragana || [];
+      return []; 
     }
-    
-    const customDict = validFiles.map(file => dictionaries[file.replace('.json', '')]).flat();
-    return customDict.length > 0 ? customDict : (dictionaries.hiragana || []);
+    const customDict = validFiles.map(file => availableDicts[file.replace('.json', '')]).flat();
+    return customDict;
   }
-
-  // Fallback for any invalid state from previous sessions
-  console.warn(`Dictionary for "${mode}" not found, defaulting to hiragana.`);
-  store.words = 'hiragana';
-  return dictionaries.hiragana || [];
+  
+  return [];
 });
 
 const allMaps = [...hiraganaMap, ...katakanaMap];
@@ -132,4 +151,3 @@ watch(dictionary, (dict) => {
   }
 }, { immediate: true });
 </script>
-

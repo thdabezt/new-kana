@@ -24,37 +24,37 @@
           <button class="w-full text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-blue-800" @click="addKana">Add Kana</button>
         </div>
       </div>
-
-       <!-- Display Entries -->
+      
       <div class="mt-6">
-        <h2 class="text-xl font-semibold mb-2">Entries ({{ kanaList.length }})</h2>
-        <div v-if="kanaList.length === 0" class="text-gray-500 dark:text-gray-400 p-4 border rounded-md bg-gray-50 dark:bg-gray-800">No entries added yet.</div>
-        <div v-else class="max-h-64 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
-            <div v-for="(entry, index) in kanaList" :key="index" class="relative p-4 pl-8 border rounded-md bg-gray-50 dark:bg-gray-800">
-              <button @click="removeKana(index)" class="absolute top-2 left-2 text-gray-400 hover:text-red-500 focus:outline-none">
-                <IconX class="w-5 h-5" />
-              </button>
-              <div>
-                <p><span class="font-semibold">Kana:</span> {{ entry.kana.join(', ') }}</p>
-                <p><span class="font-semibold">Translation:</span> {{ entry.translation }}</p>
-                <p v-if="entry.kanji"><span class="font-semibold">Kanji:</span> {{ entry.kanji }}</p>
-              </div>
-            </div>
-        </div>
-      </div>
-
-
-      <div class="mt-6">
-        <div class="flex justify-between items-center">
-            <h2 class="text-xl font-semibold">JSON Preview</h2>
-            <button class="text-sm font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300" @click="showJsonPreview = !showJsonPreview">
-                {{ showJsonPreview ? 'Hide' : 'View' }} JSON
+        <h2 class="text-xl font-semibold">Current Entries</h2>
+        <div v-if="kanaList.length === 0" class="text-gray-500 text-center py-4">No entries yet.</div>
+        <div v-else class="mt-2 space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
+          <div v-for="(entry, index) in kanaList" :key="index" class="bg-gray-100 dark:bg-gray-800 p-3 rounded-md relative">
+            <button @click="removeKana(index)" class="absolute top-2 left-2 text-gray-500 hover:text-red-500">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
+            <div class="pl-6">
+              <p><strong class="font-medium">Kana:</strong> {{ entry.kana.join(', ') }}</p>
+              <p><strong class="font-medium">Translation:</strong> {{ entry.translation }}</p>
+              <p v-if="entry.kanji"><strong class="font-medium">Kanji:</strong> {{ entry.kanji }}</p>
+            </div>
+          </div>
         </div>
-        <pre v-if="showJsonPreview" class="bg-gray-100 dark:bg-gray-900 p-4 rounded-md mt-2 overflow-auto max-h-60 text-sm">{{ jsonPreview }}</pre>
       </div>
-      <div class="mt-4">
-        <button class="w-full text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-green-800" @click="generateJson">Generate and Download JSON</button>
+
+      <div class="mt-4 flex items-center gap-2">
+        <button class="w-1/2 text-gray-900 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100 focus:ring-4 focus:ring-gray-200 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600 dark:hover:bg-gray-700 dark:hover:border-gray-600 dark:focus:ring-gray-700" @click="toggleJsonPreview">{{ showPreview ? 'Hide' : 'View' }} JSON</button>
+        <button class="w-1/2 text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-blue-800" @click="generateJson">Download JSON</button>
+      </div>
+      
+      <div v-if="showPreview" class="mt-4">
+        <pre class="bg-gray-100 dark:bg-gray-800 p-4 rounded-md mt-2 overflow-auto max-h-60">{{ jsonPreview }}</pre>
+      </div>
+
+      <div class="mt-4 border-t pt-4">
+          <label for="temp-json-upload" class="block text-sm font-medium">Upload Temporary JSON File</label>
+          <p class="text-xs text-gray-500 mb-2">This file will be available in the 'Custom' tab in settings for this session.</p>
+          <input id="temp-json-upload" type="file" @change="handleFileUpload" accept=".json" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-lime-50 file:text-lime-700 hover:file:bg-lime-100"/>
       </div>
     </div>
   </div>
@@ -63,7 +63,9 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue';
 import IconHome from '@/components/icons/IconHome.vue';
-import IconX from '@/components/icons/IconX.vue';
+import { useStore } from '@/stores/base';
+
+const store = useStore();
 
 interface KanaEntry {
   kana: string[];
@@ -75,7 +77,7 @@ const kanaList = ref<KanaEntry[]>([]);
 const currentKana = ref('');
 const currentTranslation = ref('');
 const currentKanji = ref('');
-const showJsonPreview = ref(true);
+const showPreview = ref(false);
 
 const tokenizeKana = (text: string): string[] => {
   const smallKana = "ゃゅょぁぃぅぇぉァィゥェォャュョ";
@@ -88,26 +90,21 @@ const tokenizeKana = (text: string): string[] => {
     let currentMora = text[i];
     let consumed = 1;
 
-    // Check for sokuon (groups with the next mora)
     if (sokuon.includes(currentMora)) {
-        // Look ahead for digraph (e.g., in っしゃ)
         if (i + 2 < text.length && smallKana.includes(text[i + 2])) {
-            currentMora += text.substring(i + 1, i + 3);
-            consumed = 3;
+             currentMora += text.substring(i + 1, i + 3);
+             consumed = 3;
         } 
-        // Look ahead for single kana
         else if (i + 1 < text.length) {
             currentMora += text[i + 1];
             consumed = 2;
         }
     } 
-    // Check for digraph (youon)
     else if (i + 1 < text.length && smallKana.includes(text[i + 1])) {
         currentMora += text[i + 1];
         consumed = 2;
     }
 
-    // After identifying the base mora, check if it's followed by a long vowel mark
     if (i + consumed < text.length && choonpu.includes(text[i + consumed])) {
          currentMora += text[i + consumed];
          consumed += 1;
@@ -139,11 +136,19 @@ const removeKana = (index: number) => {
   kanaList.value.splice(index, 1);
 };
 
+const toggleJsonPreview = () => {
+  showPreview.value = !showPreview.value;
+};
+
 const jsonPreview = computed(() => {
   return JSON.stringify(kanaList.value, null, 2);
 });
 
 const generateJson = () => {
+  if (kanaList.value.length === 0) {
+    alert("No entries to download.");
+    return;
+  }
   const jsonString = JSON.stringify(kanaList.value, null, 2);
   const blob = new Blob([jsonString], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -153,23 +158,59 @@ const generateJson = () => {
   a.click();
   URL.revokeObjectURL(url);
 };
+
+const handleFileUpload = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (target.files && target.files[0]) {
+    const file = target.files[0];
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        const data = JSON.parse(content);
+        if (Array.isArray(data) && data.every(item => 'kana' in item && 'translation' in item)) {
+          store.addTempDictionary(file.name, data);
+          if (!store.selectedFiles.includes(file.name)) {
+              store.selectedFiles.push(file.name);
+          }
+          store.words = 'custom';
+          alert(`Successfully loaded ${file.name}! Switched to Custom practice mode.`);
+        } else {
+          alert('Invalid JSON format. Each entry must have "kana" and "translation" keys.');
+        }
+      } catch (error) {
+        alert('Error parsing JSON file.');
+        console.error(error);
+      }
+    };
+    reader.readAsText(file);
+    target.value = '';
+  }
+};
 </script>
 
 <style scoped>
 .custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
+  width: 6px; 
 }
+
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+  background: transparent; 
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #a3a3a3; /* neutral-400 */
-  border-radius: 10px;
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background-color: #d6d3d1; 
+  border-radius: 10px; 
 }
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #525252; /* neutral-600 */
+  background-color: #4b5563;
+}
+
+.btn-primary {
+    @apply text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-blue-800;
+}
+
+.btn-secondary {
+    @apply text-gray-900 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100 focus:ring-4 focus:ring-gray-200 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600 dark:hover:bg-gray-700 dark:hover:border-gray-600 dark:focus:ring-gray-700;
 }
 </style>
-
