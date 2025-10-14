@@ -3,9 +3,13 @@
     <div class="fixed top-0 left-0 right-0 p-4 sm:p-6">
       <AppHeader /> 
     </div>
-    <KanaDisplay class="flex-grow" :word="word" :is-match="isMatch" :word-type="store.words" />
+    <KanaDisplay v-if="word" class="flex-grow" :word="word" :is-match="isMatch" :word-type="store.words" />
+    <div v-else class="flex-grow flex items-center justify-center text-gray-500">
+      Loading dictionary...
+    </div>
     <div class="fixed bottom-0 left-0 right-0 p-4 sm:p-6">
       <KanaInput
+        v-if="word"
         :is-match="isMatch"
         :show-tip="store.count === 0 && isMatch"
         v-model:value="input"
@@ -33,65 +37,61 @@ const store = useStore();
 
 const randomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;   
 
-
 const importContext = import.meta.glob('@/assets/data/*.json', { eager: true });
 
-// Create an interface to define the type of the importContext object
 interface ImportContext {
   [key: string]: { default: KanaEntry[] };
 }
 
-// Now, type assert importContext to be of type ImportContext
 const dictionaries: Record<string, KanaEntry[]> = {};
 for (const path in importContext) {
+  if (path.includes('/old/')) continue;
   const fileName = path.match(/\/([^/]+)\.json$/)?.[1];
   if (fileName) {
-    // Type assertion here
     dictionaries[fileName] = (importContext as ImportContext)[path].default; 
   }
 }
 
 const dictionary = computed<KanaEntry[]>(() => {
-  let selectedDictionary: KanaEntry[] | undefined; // Declare selectedDictionary
+  const mode = store.words;
 
-  if (store.words === 'hiragana') {
-    return dictionaries.hiragana; 
+  if (mode === 'hiragana' && dictionaries.hiragana) {
+    return dictionaries.hiragana;
   }
-  if (store.words === 'katakana') {
-    return dictionaries.katakana; 
+  if (mode === 'katakana' && dictionaries.katakana) {
+    return dictionaries.katakana;
   }
-  if (store.words === 'ktb115') {
-    return dictionaries.ktb115;  
-  }
-  if (store.words === 'kkj115') {
-    return dictionaries.kkj115; 
-  }
-  if (store.words === 'kj110') {
-    return dictionaries['kj110']; 
-  } else if (store.words === 'custom') {
-    const selectedFiles = store.selectedFiles;
-    selectedDictionary = selectedFiles.map(file => dictionaries[file.replace('.json', '')]).flat();
-  } else { 
-    selectedDictionary = Object.values(dictionaries).flat();
+  if (mode === 'custom') {
+    const validFiles = store.selectedFiles.filter(file => dictionaries[file.replace('.json', '')]);
+    
+    if (validFiles.length === 0) {
+        console.warn("Custom dictionary files not found, defaulting to hiragana.");
+        store.words = 'hiragana';
+        return dictionaries.hiragana || [];
+    }
+    
+    const customDict = validFiles.map(file => dictionaries[file.replace('.json', '')]).flat();
+    return customDict.length > 0 ? customDict : (dictionaries.hiragana || []);
   }
 
-  // Log the selected dictionary name or filenames
-  if (selectedDictionary) {
-    const dictionaryName = store.words === 'custom'
-      ? store.selectedFiles.join(', ') 
-      : store.words;
-    console.log("Using dictionary:", dictionaryName);
-  }
-
-  return selectedDictionary || []; 
+  // Fallback for any invalid state from previous sessions
+  console.warn(`Dictionary for "${mode}" not found, defaulting to hiragana.`);
+  store.words = 'hiragana';
+  return dictionaries.hiragana || [];
 });
 
 const allMaps = [...hiraganaMap, ...katakanaMap];
 
 const input = ref('');
-const index = ref(randomInt(0, dictionary.value.length - 1));
-const word = computed<KanaEntryWithRoumaji>(() => {
+const index = ref(0);
+
+const word = computed<KanaEntryWithRoumaji | null>(() => {
+  if (!dictionary.value || dictionary.value.length === 0) {
+    return null;
+  }
   const entry = dictionary.value[index.value];
+  if (!entry) return null;
+
   const roumaji = entry.kana.map(mapKana(allMaps));
   return {
     ...entry,
@@ -100,6 +100,7 @@ const word = computed<KanaEntryWithRoumaji>(() => {
 });
 
 const isMatch = computed(() => {
+  if (!word.value) return false;
   const match = word.value.roumaji.join('');
   return input.value.toLowerCase().replace(/ /g, '') === match;
 });
@@ -115,7 +116,9 @@ const onSubmit = () => {
 };
 
 const handleNext = () => {
-  index.value = randomInt(0, dictionary.value.length - 1); 
+  if (dictionary.value.length > 0) {
+    index.value = randomInt(0, dictionary.value.length - 1); 
+  }
 };
 
 watch(
@@ -124,6 +127,9 @@ watch(
 );
 
 watch(dictionary, (dict) => {
-  index.value = randomInt(0, dict.length - 1);
-});
+  if (dict && dict.length > 0) {
+    index.value = randomInt(0, dict.length - 1);
+  }
+}, { immediate: true });
 </script>
+

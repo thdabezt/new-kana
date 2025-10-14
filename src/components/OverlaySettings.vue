@@ -11,12 +11,8 @@
       <div class="w-full flex justify-start items-center gap-2 my-4">
         <div class="text-sm text-gray-500">Practice:</div>
         <BaseTabs class="text-sm" :options="[
-          { title: 'Base 2', value: 'all' },
           { title: 'Hiragana', value: 'hiragana' },
           { title: 'Katakana', value: 'katakana' },
-          { title: '1-15', value: 'ktb115' },
-          { title: 'K1-10', value: 'kj110' },
-          { title: 'KK1-15', value: 'kkj115' },
           { title: 'Custom', value: 'custom' }
         ]" v-model="store.words" />
       </div>
@@ -119,9 +115,12 @@ watch(selectedFiles, (newSelectedFiles) => {
 
 const jsonFiles = computed(() => {
   const importContext = import.meta.glob('@/assets/data/*.json', { eager: true });
-  return Object.keys(importContext).map((key) => {
+  return Object.keys(importContext)
+    .filter(path => !path.includes('/old/')) // Filter out files in the 'old' folder
+    .map((key) => {
     const parts = key.split('/');
     return parts[parts.length - 1];
   });
 });
 </script>
+
