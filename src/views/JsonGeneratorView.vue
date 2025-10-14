@@ -20,9 +20,16 @@
           <label for="translation" class="block text-sm font-medium">Translation</label>
           <input id="translation" v-model="currentTranslation" type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 bg-white dark:bg-gray-700 text-black dark:text-white">
         </div>
-        <div class="flex gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button class="w-full text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-blue-800" @click="addKana">Add Kana</button>
           <button class="w-full text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-red-500 dark:hover:bg-red-600 dark:focus:ring-red-800" @click="clearTranslation">Clear Translation</button>
+          <button 
+            class="w-full text-white font-medium rounded-lg text-sm px-5 py-2.5 text-center transition-colors" 
+            :class="autoTranslateEnabled ? 'bg-green-600 hover:bg-green-700 focus:ring-4 focus:ring-green-300 dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-green-800' : 'bg-gray-500 hover:bg-gray-600 focus:ring-4 focus:ring-gray-300 dark:bg-gray-600 dark:hover:bg-gray-700 dark:focus:ring-gray-800'"
+            @click="toggleAutoTranslate"
+          >
+            Auto-Translate: {{ autoTranslateEnabled ? 'ON' : 'OFF' }}
+          </button>
         </div>
       </div>
       
@@ -79,6 +86,7 @@ const currentKana = ref('');
 const currentTranslation = ref('');
 const currentKanji = ref('');
 const showPreview = ref(false);
+const autoTranslateEnabled = ref(true);
 
 const tokenizeKana = (text: string): string[] => {
   const smallKana = "ゃゅょぁぃぅぇぉァィゥェォャュョ";
@@ -134,24 +142,64 @@ const addKana = () => {
 };
 
 const autoTranslate = async () => {
+  if (!autoTranslateEnabled.value) return;
+
   const textToTranslate = currentKanji.value || currentKana.value;
   if (!textToTranslate) {
     return;
   }
-  
-  // In a real application, you would call a translation API here.
-  // For demonstration purposes, we'll use a simple lookup.
-  const translations: { [key: string]: string } = {
-    "山": "mountain",
-    "川": "river",
-    "木": "tree"
+
+  const apiKey = import.meta.env.VITE_GOOGLE_TRANSLATE_API_KEY;
+  const apiUrl = `https://translation.googleapis.com/language/translate/v2?key=${apiKey}`;
+
+  if (!apiKey || apiKey === 'YOUR_GOOGLE_CLOUD_API_KEY') {
+    alert('API key is not set. Please add VITE_GOOGLE_TRANSLATE_API_KEY to your .env.local file.');
+    currentTranslation.value = 'API key missing';
+    return;
+  }
+
+  const requestBody = {
+    q: textToTranslate,
+    source: 'ja',
+    target: 'en',
+    format: 'text'
   };
 
-  currentTranslation.value = translations[textToTranslate] || "Translation not found";
+  console.log('Sending translation request:', { apiUrl, requestBody });
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      body: JSON.stringify(requestBody),
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    const responseData = await response.json();
+
+    if (!response.ok) {
+      console.error('Google Translate API responded with an error:', responseData);
+      throw new Error(`Google Translate API error: ${response.statusText}`);
+    }
+
+    if (responseData.data && responseData.data.translations && responseData.data.translations.length > 0) {
+      currentTranslation.value = responseData.data.translations[0].translatedText;
+    } else {
+      currentTranslation.value = 'Translation not found';
+    }
+  } catch (error) {
+    console.error('Translation failed:', error);
+    currentTranslation.value = 'Translation failed';
+  }
 };
 
 const clearTranslation = () => {
   currentTranslation.value = '';
+};
+
+const toggleAutoTranslate = () => {
+  autoTranslateEnabled.value = !autoTranslateEnabled.value;
 };
 
 const removeKana = (index: number) => {
