@@ -9,6 +9,10 @@
       <h1 class="text-2xl font-bold mb-4 text-center">JSON Generator</h1>
       <div class="space-y-4 p-4 border rounded-md bg-gray-50 dark:bg-gray-800">
         <div>
+          <label for="kanji" class="block text-sm font-medium">Kanji (optional)</label>
+          <input id="kanji" v-model="currentKanji" @blur="autoTranslate" type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 bg-white dark:bg-gray-700 text-black dark:text-white">
+        </div>
+        <div>
           <label for="kana" class="block text-sm font-medium">Kana</label>
           <input id="kana" v-model="currentKana" type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 bg-white dark:bg-gray-700 text-black dark:text-white">
         </div>
@@ -16,12 +20,9 @@
           <label for="translation" class="block text-sm font-medium">Translation</label>
           <input id="translation" v-model="currentTranslation" type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 bg-white dark:bg-gray-700 text-black dark:text-white">
         </div>
-        <div>
-          <label for="kanji" class="block text-sm font-medium">Kanji (optional)</label>
-          <input id="kanji" v-model="currentKanji" type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 bg-white dark:bg-gray-700 text-black dark:text-white">
-        </div>
         <div class="flex gap-2">
           <button class="w-full text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-blue-800" @click="addKana">Add Kana</button>
+          <button class="w-full text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-red-500 dark:hover:bg-red-600 dark:focus:ring-red-800" @click="clearTranslation">Clear Translation</button>
         </div>
       </div>
       
@@ -34,9 +35,9 @@
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
             <div class="pl-6">
+              <p v-if="entry.kanji"><strong class="font-medium">Kanji:</strong> {{ entry.kanji }}</p>
               <p><strong class="font-medium">Kana:</strong> {{ entry.kana.join(', ') }}</p>
               <p><strong class="font-medium">Translation:</strong> {{ entry.translation }}</p>
-              <p v-if="entry.kanji"><strong class="font-medium">Kanji:</strong> {{ entry.kanji }}</p>
             </div>
           </div>
         </div>
@@ -130,6 +131,27 @@ const addKana = () => {
     currentTranslation.value = '';
     currentKanji.value = '';
   }
+};
+
+const autoTranslate = async () => {
+  const textToTranslate = currentKanji.value || currentKana.value;
+  if (!textToTranslate) {
+    return;
+  }
+  
+  // In a real application, you would call a translation API here.
+  // For demonstration purposes, we'll use a simple lookup.
+  const translations: { [key: string]: string } = {
+    "山": "mountain",
+    "川": "river",
+    "木": "tree"
+  };
+
+  currentTranslation.value = translations[textToTranslate] || "Translation not found";
+};
+
+const clearTranslation = () => {
+  currentTranslation.value = '';
 };
 
 const removeKana = (index: number) => {
