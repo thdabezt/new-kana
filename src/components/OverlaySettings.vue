@@ -38,6 +38,27 @@
         </div>
       </div>
 
+      <div class="w-full flex-col justify-start items-start gap-2 my-4 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <div class="text-sm text-gray-500 mb-2">📝 Custom Display Settings:</div>
+        <div class="flex items-center gap-4">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="store.showCustomKana" class="rounded text-lime-500 focus:ring-lime-500">
+              <span>Kana</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="store.showCustomTranslation" class="rounded text-lime-500 focus:ring-lime-500">
+              <span>Translation</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="store.showCustomKanji" class="rounded text-lime-500 focus:ring-lime-500">
+              <span>Kanji</span>
+            </label>
+        </div>
+        <p class="text-xs mt-2 text-gray-400">
+            These settings apply when you select the 📝 mode in the header.
+        </p>
+      </div>
+
       <p class="text-xs mt-2 text-gray-500">
         Built by
         <a class="text-lime-500" href="https://rupertdunk.com" target="_blank"> rdunk</a>.

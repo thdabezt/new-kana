@@ -6,13 +6,14 @@
     <Transition name="tr-display" mode="out-in">
       <div class="text-center" :key="word.translation">
         <div
+          v-if="showKanji"
           class="py-4 lg:py-12 text-base sm:text-2xl lg:text-4xl"
-          :class="{ 'text-4xl sm:text-6xl lg:text-8xl': !store.showKana }"
+          :class="{ 'text-4xl sm:text-6xl lg:text-8xl': !showKana }"
         >
           {{ word.kanji || '&nbsp;' }}
         </div>
         <div
-          v-if="store.showKana"
+          v-if="showKana"
           class="text-4xl sm:text-6xl lg:text-8xl xl:text-kana hover:text-gray-500"
         >
           <KanaPart
@@ -24,7 +25,7 @@
         </div>
         <div class="py-4 lg:py-12 text-base sm:text-lg lg:text-2xl">
           <Transition name="tr-answer" mode="out-in">
-            <div v-if="translation">{{ translation }}</div>
+            <div v-if="shouldShowTranslation">{{ translationText }}</div>
             <div v-else>&nbsp;</div>
           </Transition>
         </div>
@@ -34,21 +35,40 @@
 </template>
 
 <script lang="ts" setup>
-import { useStore } from '@/stores/base'; // Import the store
+import { useStore } from '@/stores/base';
 import type { KanaEntryWithRoumaji } from '@/types';
 import { computed } from 'vue';
 
-const store = useStore(); // Initialize the store
+const store = useStore();
 
 const props = defineProps<{
   word: KanaEntryWithRoumaji;
   isMatch: boolean;
-  wordType: string; 
-  
+  wordType: string;
 }>();
 
-const translation = computed(() => {
-  return props.isMatch ? props.word.translation : '';
+const translationText = computed(() => props.word.translation);
+
+const shouldShowTranslation = computed(() => {
+  if (store.displayMode === 'custom') {
+    return store.showCustomTranslation;
+  }
+  return props.isMatch;
+});
+
+
+const showKanji = computed(() => {
+  if (store.displayMode === 'full') return true;
+  if (store.displayMode === 'compact') return true;
+  if (store.displayMode === 'custom') return store.showCustomKanji;
+  return true;
+});
+
+const showKana = computed(() => {
+  if (store.displayMode === 'full') return true;
+  if (store.displayMode === 'compact') return false;
+  if (store.displayMode === 'custom') return store.showCustomKana;
+  return true;
 });
 
 const parts = computed(() => {
@@ -62,3 +82,4 @@ const parts = computed(() => {
   });
 });
 </script>
+

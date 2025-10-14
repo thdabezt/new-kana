@@ -20,9 +20,11 @@
     <button
       class="btn-nav rounded-full w-10 h-10 flex items-center justify-center border border-gray-300"
       type="button"
-      @click.prevent="toggleKana"
+      @click.prevent="toggleDisplayMode"
     >
-      {{ store.showKana ? '😇' : '💀' }}
+      <span v-if="store.displayMode === 'full'">😇</span>
+      <span v-else-if="store.displayMode === 'compact'">💀</span>
+      <span v-else>📝</span>
     </button>
   </div>
 </template>
@@ -34,12 +36,18 @@ import IconPencil from '@/components/icons/IconPencil.vue';
 import { onMounted, onBeforeUnmount } from 'vue';
 const store = useStore();
 
-const toggleKana = () => {
-  store.showKana = !store.showKana;
+const toggleDisplayMode = () => {
+  if (store.displayMode === 'full') {
+    store.displayMode = 'compact';
+  } else if (store.displayMode === 'compact') {
+    store.displayMode = 'custom';
+  } else {
+    store.displayMode = 'full';
+  }
 };
 const handleRightShiftToggle = (event: KeyboardEvent) => {
   if (event.code === 'ShiftRight') {
-    toggleKana();
+    toggleDisplayMode();
   }
 };
 

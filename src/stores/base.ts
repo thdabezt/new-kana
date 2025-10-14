@@ -7,7 +7,10 @@ export const useStore = defineStore('base', () => {
   const words = ref<'all' | 'hiragana' | 'katakana' | 'ktb115' | 'kkj115' | 'kj110' | 'custom'>('ktb115');
   const modal = ref<'kana' | 'settings'| null>(null);
   const table = ref<'hiragana' | 'katakana'>('hiragana');
-  const showKana = ref(true);
+  const displayMode = ref<'full' | 'compact' | 'custom'>('full'); // 'full' is 😇, 'compact' is 💀, 'custom' is 📝
+  const showCustomKana = ref(true);
+  const showCustomTranslation = ref(true);
+  const showCustomKanji = ref(true);
   const selectedFiles = ref<string[]>([]);
 
   // Watch selectedFiles and log changes
@@ -22,6 +25,9 @@ export const useStore = defineStore('base', () => {
     table,
     words,
     selectedFiles, 
-    showKana
+    displayMode,
+    showCustomKana,
+    showCustomTranslation,
+    showCustomKanji
   };
 });
